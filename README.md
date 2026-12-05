@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="logo.png" alt="Ritual Logo" width="256"/>
+  <img src="src/main/resources/logo.png" alt="Ritual Logo" width="256"/>
 </div>
 
 # Just Another Witchery Remake
@@ -89,18 +89,19 @@ Rituals are data-driven and run through an ordered list of `ritual_events`. Each
 
 ### Fields
 
-| Key                     | Description                                                                                                                |
+| Key                      | Description                                                                                                                |
 |--------------------------|------------------------------------------------------------------------------------------------------------------------------|
-| `type`                  | Always `"witchery:ritual"`.                                                                                                  |
-| `ritual_events`         | Ordered list of ritual events (see below). Requirement events must all precede non-requirement events.                      |
-| `pattern`               | Visual layout using characters defined in `block_mapping`, forming the ritual circle shape.                                 |
-| `block_mapping`         | Mapping of pattern characters to block IDs.                                                                                  |
-| `altar_power`           | Amount of altar power consumed once the ritual enters its output phase.                                                     |
-| `altar_power_per_second`| Amount of altar power drained per second while in the output phase (ritual cancels if it can't be paid).                    |
-| `celestial_conditions`  | List of celestial events required (`"day"`, `"night"`, `"full_moon"`, `"new_moon"`, `"waxing"`, `"waning"`). Empty means no requirement. |
-| `weather`               | Required weather conditions: `"clear"`, `"rain"`, `"storm"`. Empty means no requirement.                                     |
-| `coven_count`           | Minimum number of coven members required nearby (0 means not required).                                                      |
-| `require_cat`           | If `true`, requires a cat familiar (or a coven member with one) to start the ritual.                                        |
+| `type`                   | Always `"witchery:ritual"`.                                                                                                  |
+| `ritual_events`          | Ordered list of ritual events (see below). Requirement events must all precede non-requirement events.                      |
+| `pattern`                | Visual layout using characters defined in `block_mapping`, forming the ritual circle shape.                                 |
+| `block_mapping`          | Mapping of pattern characters to block IDs.                                                                                  |
+| `altar_power`            | Amount of altar power consumed once the ritual enters its output phase.                                                     |
+| `altar_power_per_second` | Amount of altar power drained per second while in the output phase (ritual cancels if it can't be paid).                    |
+| `celestial_conditions`   | List of celestial events required (`"day"`, `"night"`, `"full_moon"`, `"new_moon"`, `"waxing"`, `"waning"`). Empty means no requirement. |
+| `weather`                | Required weather conditions: `"clear"`, `"rain"`, `"storm"`. Empty means no requirement.                                     |
+| `coven_count`            | Minimum number of coven members required nearby (0 means not required).                                                      |
+| `require_cat`            | If `true`, requires a cat familiar (or a coven member with one) to start the ritual.                                        |
+| `required_grants`        | List of demon contract grants the player must hold to start the ritual, for example `["witchery:summon_beelzebub"]` (optional) |
 
 ### Ritual Events
 
@@ -333,6 +334,118 @@ Used by the Overworld infusion type's metal extraction ability: right-clicking a
 ```
 
 </details>
+<details>
+<summary>Mutandis JSON, directories: witchery/mutandis_category, witchery/mutandis_filter and witchery/mutandis_bias</summary>
+
+Mutandis is data-driven. Categories say what can turn into what, filters say what never can, and bias makes some blocks more or less likely. Files go in `data/<your_namespace>/witchery/<directory>/`.
+
+### How Mutandis picks
+
+The first click on a plant picks a random category and turns the plant into a random block from it. The particles mean that category is locked to that block, so every click stays inside it. When the particles fade, the next click picks a new category. In the Nightmare there is a small chance to get Nether Wart instead.
+
+Conversions like grass to mycelium (Extremis only) are never picked, they just happen.
+
+### Block lists
+
+Anywhere a field takes blocks (`sources`, `results`, `exclude`, `blocks`):
+
+| Form | Example |
+|------|---------|
+| Block | `"minecraft:dirt"` |
+| Tag | `"#minecraft:flowers"` |
+| Whole mod | `"mysticalagriculture:*"` |
+| Everything | `"*:*"` |
+
+### Category
+
+```json
+{
+  "sources": "#something:mushrooms",
+  "results": "#something:mushrooms",
+  "weight": 3
+}
+```
+
+| Field | Description |
+|-------|-------------|
+| `sources` | Blocks that can be mutated |
+| `results` | Blocks they can turn into |
+| `exclude` | Blocks to leave out of both (optional) |
+| `extremis_only` | Only Mutandis Extremis can use it (default `false`) |
+| `require_submerged` | The block needs water on top of it (default `false`) |
+| `radius` | Also affects blocks this far around it, 0 to 8 (default `0`) |
+| `rolled` | `true` is part of the random pool, `false` is a straight conversion (default `true`) |
+| `weight` | How likely the category is picked, bigger is more likely (default `1`) |
+| `exclusive` | If the clicked block is a source, only this category is used (default `false`) |
+| `column` | Replaces the whole stack at once, for cactus, sugar cane and bamboo (default `false`) |
+
+### Filter
+
+Filters are the blacklist. Ban a whole mod:
+
+```json
+{
+  "blocks": ["mysticalagriculture:*"]
+}
+```
+
+Ban blocks from being produced, but still allow mutating them:
+
+```json
+{
+  "blocks": ["#mysticalagriculture:expensive_crop", "othermod:armageddon_crop"],
+  "scope": "results"
+}
+```
+
+| Field | Description |
+|-------|-------------|
+| `blocks` | What to ban |
+| `scope` | `all` (can't be mutated or produced, default), `sources` (can't be mutated) or `results` (can't be produced) |
+
+To turn off one of our default filters, add a file with the same name and `"blocks": []`.
+
+### Bias
+
+Weights multiply, so several files can affect the same block.
+
+```json
+{
+  "blocks": ["#somemod:saplings"],
+  "weight": 0.2
+}
+```
+
+```json
+{
+  "blocks": ["somemod:rare_tree_sapling"],
+  "chance": 0.05
+}
+```
+
+| Field | Description |
+|-------|-------------|
+| `blocks` | Blocks this applies to |
+| `exclude` | Blocks to leave out (optional) |
+| `weight` | Multiplies the odds within a category, `0` bans them (default `1`) |
+| `chance` | Flat chance, 0 to 1, that a mutation only picks from these blocks if any fit (default `0`) |
+
+By default Witchery blocks get a 5% chance and blocks from other mods get weight 0.25. To raise your own mod, add `{"blocks": ["yourmod:*"], "weight": 4}`.
+
+### Tags you can fill
+
+| Tag | What it feeds |
+|-----|---------------|
+| `minecraft:saplings` | Saplings |
+| `minecraft:flowers` | Flowers |
+| `minecraft:crops` | Crops (Extremis only) |
+| `minecraft:flower_pots` | Potted plants |
+| `witchery:mutandis/misc_plants` | Grass, ferns, bushes and other odds and ends |
+| `witchery:mutandis/extremis_stems` | Cactus, sugar cane and bamboo (Extremis only) |
+
+Mushrooms, nether plants, cave plants, water plants and vines are fixed lists in their category files. To add to one, put the block in `misc_plants` or override that category file.
+
+</details>
 
 ## Addon-specific data-driven stuff
 
@@ -364,89 +477,3 @@ Defines soul-trading offers sold by imps. `count` is optional and defaults to 1.
 - Texture of Taglock is made by WK/AtheneNoctua.
 - Model and texture of Hunter Armor is made by TheRebelT
 - Tarot Arcana Major by [starsinabox](https://starsinabox.itch.io/majorarcana)
-
-# Changelog
-
-## 0.5.13
-
-### Additions
-- Added Dispenser behaviour for witchery brews and potions
-- Added missing Garlic loot table
-- Added config for vampire immortality
-- Added config for vampire sun damage protection in dimensions
-- Added Sacrifice ritual support entity tags and either or entities.
-- Added support for clear vampirism and lycantropy for remove curse ritual.
-
-### Changes
-- Tweak village structure spawn
-- Made level 2 -> 3 vamp quest text more clear
-
-### Fixes
-- Tweaked poppets to hopefully fix poppet disconnect
-- Fixed Arthana dissapearing on world reload
-- Fixed Owl
-- Fixed missing lang for advancements
-- Fixed baby animals not having a blood pool
-- Fixed vampire food to support tag
-- Fixed kick when going to spirit world sometimes
-
-## 0.5.12
-
-### Additions
-- NeoVitae compat: Added empowered bloodstone pendant allowing replenishing one's blood from Anima
-- Icy slippers
-- More book entries
-- Blacklist config for mutandis
-
-### Changes
-
-### Fixes
-- empowered sunstone pendant is now visible in JEI
-- Fixed server crash with forbidden magic related to creative tab banners
-- Some book entries are advancement gated (26.1.2)
-- Werewolf book entry trigger
-
-## 0.5.11
-
-### Additions
-- Some villages will have Walls and Watchtowers
-- Garlic now damages vampires
-
-### Changes
-- NeoVitae integration reworked: vampires drink blood from orb and altar now, not from Anima directly
-
-### Fixes
-- Fixed quest system only showing up in singleplayer
-- Fixed Vampire bat flying thorugh village quest to be more generous with area
-- Sacrifical circle can now be assembled with the skull last
-- Sacrifical circle needs solid ground under it
-- Wine glass acting weird in off-hand
-- Skull renders correctly in sacrifical circle (1.21.1)
-- abilities should now all be visible on smaller screens
-
------
-## 0.5.10
-
-### Additions
-- Appleskin support for Vampire, hides overlay
-- Compatibiltiy with NeoVitae, vampires can feed off Anima network when holding a blood orb and using drink ability
-
-### Changes
-- Set default config for enable empowered charms to false.
-- Made Vamp not able to gain fire resistance
-- Increased Bone Needle self stab damage from 2 to 4
-- Running out of blood causes Vampires to become weak
-- Sun damage doesn't affect vampires during rain or thunder
-- Regular food causes Vampires to get nausea and hunger
-
-### Fixes
-- Fixed vampire immortality to not block everything.
-- Fixed Vampires blood drink ability not killing entities with 0 blood.
-- Fixed render box for Cage.
-- Fixed Blood particle height for sleeping villagers.
-- Fixed Voodoo poppet unable to get stabbed by bone needle
-- Fixed Bone needle use durability
-- Fixed Bone needle crafting durability
-- Fixed vampire drink blood ability hurting transfixed villagers
-- Fixed cage not dropping its item when top block was broken
-
